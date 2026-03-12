@@ -1,0 +1,95 @@
+---
+title: Documentation of Initial Vancomycin Prediction Modelling
+format: gfm
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE,
+                      fig.align = "center",
+                      fig.path = "output/")
+```
+
+Below is the abstract from our recent publication *"Development and Evaluation of a Machine Learning–Based Prediction-Modelling Approach for Initial Vancomycin Serum Concentrations in Septic ICU Patients Using Electronic Health Record Data"* ([not yet available](https://github.com/mpc-bioinformatics)) on individualized prediction of vancomycin concentrations in sepsis, for which this GitHub repository provides all associated code. In this single-center retrospective study, we developed and evaluated a machine learning–based modelling approach to predict initial vancomycin serum concentrations using routinely available clinical data, outperforming traditional population pharmacokinetic models and supporting more precise, individualized dosing decisions in septic patients.
+
+```{tikz,label = "problem", echo = FALSE}
+\definecolor{low_color}{RGB}{255,217,47}
+\definecolor{target_color}{RGB}{102,194,165}
+\definecolor{high_color}{RGB}{252,141,98}
+\usetikzlibrary{decorations.pathreplacing}
+\usetikzlibrary{patterns}
+\begin{tikzpicture}[x=9.2mm,y=9.2mm]
+
+% axes
+\draw[->] (-6,0) -- (12.5,0) node[below, yshift=-5pt, xshift=-20pt] {Time (h)};
+\draw[->] (-5.25,-1) -- (-5.25,6.5) node[above, midway, rotate=90, yshift=2pt, xshift=9pt] {Concentration (mg/L)};
+
+\fill[high_color, fill opacity=0.25] (-5.25,4) rectangle (12,6);
+\fill[target_color, fill opacity=0.25] (-5.25,2) rectangle (12,4);
+\fill[low_color, fill opacity=0.25] (-5.25,0) rectangle (12,2);
+
+\draw[black,dotted, opacity=0.35] (-5.25,2) -- (12,2);
+\draw[black,dotted, opacity=0.35] (-5.25,4) -- (12,4);
+
+\draw[decorate,decoration={brace,amplitude=5pt}, opacity=0.6] (-0.75,2.05) -- (-0.75,3.95)
+    node[anchor=east,midway, left=8pt] {Therapeutic range};
+
+\draw [line width=0.4mm, black] plot [smooth,tension=1] coordinates {
+  (-5.5,0.1) (0,0.1)};
+\draw [line width=0.4mm, black] plot [smooth,tension=1] coordinates {
+  (0,0.1) (0.5,3) (2, 5.2)};
+\draw [line width=0.4mm, black] plot [smooth,tension=0.8] coordinates {
+  (2, 5.2) (4, 2.4) (6, 1.4) (7.5, 1.1)};
+\draw [line width=0.4mm, black] plot [smooth,tension=0.8] coordinates {
+   (7.5, 1.1) (8, 1.1)};
+\draw [line width=0.4mm, black, dashed, opacity=0.4] plot [smooth,tension=1] coordinates {
+  (8, 1.1) (9, 4) (11, 6.2)};
+\draw [line width=0.4mm, black, dashed, opacity=0.4] plot [smooth,tension=0.8] coordinates {
+(11, 6.2) (12, 3.4) (13, 2.4)};
+
+\fill[black] (0,0.1) circle (0.15);
+\draw[<-] (0,-0.1) -- (0,-1.25) node[below] {Initial dosing};
+
+\fill[black] (5,1.7) circle (0.15);
+\draw[<-] (5,1.5) -- (5,-1.25) node[below] {Measurement};
+
+\fill[pattern=north west lines] (-4.41,-0.03) rectangle (-0.15,-0.24);
+\fill[pattern=north east lines] (0.64,-0.03) rectangle (4.9,-0.24);
+
+\draw[decorate,decoration={brace,mirror,amplitude=5pt}] (-4.41,-0.27) -- (-0.15,-0.27)
+    node[anchor=south,midway,below=4pt] {Clinical information};
+\draw[decorate,decoration={brace,mirror,amplitude=5pt}] (0.64,-0.27) -- (4.9,-0.27)
+    node[anchor=south,midway,below=4pt] {Drug administration};
+
+\end{tikzpicture}
+```
+
+# Abstract
+
+**Background:** Sepsis remains a life-threatening condition with highly heterogeneous and dynamic pathophysiology, limiting the effectiveness of uniform therapeutic strategies. Beyond timely source control, antimicrobial therapy represents the only causal treatment option. Vancomycin is widely used for treatment of Gram-positiveinfections; however, optimal dosing in septic patients is challenging due to pronounced pharmacokinetic variability and substantial interindividual heterogeneity. Underdosing may promote antimicrobial resistance, whereas overdosing increases the risk of toxicity. This study aimed to develop and validate a machine learning–based prediction model to support individualized vancomycin dosing using routinely available clinical data.
+
+**Methods:** This single-center retrospective study included adult sepsis patients admitted to the intensive care unit, using routinely collected data from the hospital’s electronic medical records. Patients were eligible if they received a vancomycin loading dose followed by continuous infusion and had at least one measured serum concentration. Three machine learning models—elastic net regression, random forest, and XGBoost—were developed to predict the initial vancomycin serum concentration. To minimize bias and enhance generalizability, model training, hyperparameter tuning, and performance evaluation were conducted using a stratified nested cross-validation approach. Model performance was compared with seven commonly used population pharmacokinetic models
+
+**Results:** The developed best performing elastic net model achieved a notable improvement with an average RMSE of $6.19$, compared to $7.83$ for the best pharmacokinetic model highlighting the potential of early and individualized dosing supported by a machine learning model. Final model analysis revealed that noradrenaline administration, together with classical pharmacokinetic parameters including body weight, serum creatinine, and the presence of  chronic kidney disease, significantly influenced predictive performance.
+
+**Conclusions:** This machine learning–based approach for predicting vancomycin serum concentrations outperforms conventional PK models and enables more precise, individualized dosing even prior to the availability pf therapeutic drug monitoring results. By integrating key clinical variables, the model facilitates data-driven decision-making in sepsis care and underscores the potential of machine learning to advance personalized antimicrobial therapy.
+
+# Code Structure
+This repository contains the R code used for the analyses in the associated medical research publication. The scripts in the `src/` directory are organized around distinct functional goals, reflecting the workflow from data preparation to model evaluation and visualization.
+
+The file **`00_misc.R`** provides a foundation for the analysis by listing all required R packages and implementing miscellaneous helper functions for aggregation and evaluation purposes. Data import is handled in **`01_pdmsread.R`**, which contains functions to read and combine different components of the electronic health record (EHR) database.
+
+Data preparation and feature engineering are carried out in **`03_prepdata.R`**, where predictors across medical categories are aggregated using the approaches described in the **`02_treat_*`** files. Pharmacokinetic (PK) simulations are performed in **`02_poppk_mrgmodels.R`** and **`02_poppk_simulate.R`**, which generate individual time–concentration curves based on estimated parameters from various population PK models, such as those used in the online tool [TDMx.eu](https://tdmx.eu).
+
+Initial pre-processing steps are implemented in **`04_preproc.R`**. Subsequent essential pre-processing and modeling steps within a nested resampling framework are combined in **`05_modelwfs.R`**. Actual hyperparameter tuning, training and evaluation of chosen models using nested resampling are conducted in **`06_estimateperformance.R`**. The final tuning of the models, aimed at producing interpretable parameters and practically usable prediction models, is performed in **`07_tunefinal.R`**.
+
+Finally, all results, including tables and figures presented in the publication, are generated in **`08_visualize.R`**.
+
+# Data Availability
+Due to confidentiality, the data necessary to run these scripts is **not included** in the repository. Nevertheless, all relevant steps for data preparation, aggregation, pre-processing, modeling, tuning, evaluation, and visualization are fully implemented and transparently documented within the provided R scripts.
+
+
+# Utilized R-Version and Packages
+```{r warning=FALSE, message=FALSE, echo=FALSE}
+source("src/00_misc.R")
+sessionInfo()
+```
