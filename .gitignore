@@ -1,6 +1,5 @@
-.Rhistory
-.RData
-.Ruserdata
+.*
+!.gitignore
 data/
 misc/
 paper/
