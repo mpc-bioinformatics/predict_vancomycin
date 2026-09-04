@@ -1,3 +1,5 @@
+source("src/05_modelwfs.R")
+
 my_dat <- preproc_dat()
 
 inner_dat <- readRDS("data/temp/20251125_sv_inner_dat.rds")
@@ -57,12 +59,12 @@ feat_name_tibble <- tibble(
     "Procalcitonin_024", "mean_pkmodel"
   ),
   old_feat_name = c(
-    "Patient-ID", "Concentration Level", "Concentrtation", "Adane et al.", "Goti et al.", "Mangin et al.",
+    "Patient-ID", "Concentration Level", "Concentration", "Adane et al.", "Goti et al.", "Mangin et al.",
     "Okada et al.", "Revilla et al.", "Roberts et al.", "Thomson et al.", "Female (gender)", "Age", "Height", "Weight",
-    "BMI", "Time since admission", "Administered vancomycin (cumulative)", "Time since first dose", "Creatinine clearance", "SOFA Score","Serum creatinine",
-    "Blood urea nitrogen", "Total bilirubin", "Total protein", "Prothrombin time (Quick)", "Hemoglobin", "C-reactive Protein", "Platelet count",
+    "BMI", "Time since admission", "Administered vancomycin (cumulative)", "Time since first dose", "Creatinine clearance", "SOFA score","Serum creatinine",
+    "Blood urea nitrogen", "Total bilirubin", "Total protein", "Prothrombin time (Quick)", "Hemoglobin", "C-reactive protein", "Platelet count",
     "Mechanical ventilation", "Dialysis", "Administered norepinephrine (cumulative)", "Total fluid intake", "Mean invasive blood pressure", "Horowitz quotient",
-    "Urine output (24h)", "Chronic kidney disease", "Diabetes", "Nucleated red blood cells", "Red cell distribution width", "Glutamat-Oxalacetat-Transaminase", "Procalcitonin",
+    "Urine output (24h)", "Chronic kidney disease", "Diabetes", "Nucleated red blood cells", "Red cell distribution width", "Glutamic oxaloacetic transaminase", "Procalcitonin",
     "Mean PopPK-prediction"
   ),
   new_feat_name = c(
@@ -75,11 +77,11 @@ feat_name_tibble <- tibble(
   )
 ) %>% mutate(
   feat_unit = c(
-    "", "(low,target,high)", "mg/dL", "mg/dL", "mg/dL", "mg/dL", "mg/dL", "mg/dL", "mg/dL", "mg/dL", 
+    "", "(low,target,high)", "mg/L", "mg/L", "mg/L", "mg/L", "mg/L", "mg/L", "mg/L", "mg/L", 
     "yes/no: 1/0", "in years", "cm", "kg", "kg/$\\text{m}^2$", "h",
     "mg", "h", "L/h", "", "mg/dL", "mg/dL", "mg/dL", "g/dL", "\\%", "g/dL", "mg/dL", "$10^3$/µL",
     "yes/no: 1/0", "yes/no: 1/0", "mg", "mL", "mmHg", "mmHg", "mL",
-    "yes/no: 1/0", "yes/no: 1/0", "$10^3$/µL", "\\%", "U/L", "ng/mL", "mg/dL"
+    "yes/no: 1/0", "yes/no: 1/0", "$10^3$/µL", "\\%", "U/L", "ng/mL", "mg/L"
   ), 
   isbin = feat_unit %in% c("yes/no: 1/0"))
 
@@ -129,6 +131,8 @@ feat_for_order <- c(
   "pk_adane", "pk_goti", "pk_mangin", "pk_okada", "pk_revilla", "pk_roberts", "pk_thomson",
   "mean_pkmodel"
 )
+
+
 
 conc_class_names <- c(
   "low" = "subtherapeutic",
@@ -236,48 +240,148 @@ create_sum_tab <- function() {
 }
 create_sum_tab()
 
+plot_corrmatrix <- function() {
+  dat4tab <- preproc_dat()
+
+  dat4tab <- dat4tab %>% relocate(feat_for_order)
+
+  dat4tab <- dat4tab %>%
+    select(-contains("pk_"), -c(PT_ID, mean_pkmodel, conc_class, conc_num))
+
+  dat4tab <- dat4tab %>%
+    rename_with(~ feature_names[.x], .cols = any_of(names(feature_names)))
+
+  cor_mat <- dat4tab %>%
+    cor(method = "pearson", use = "pairwise.complete.obs")
+  cor_mat[upper.tri(cor_mat)] <- NA
+
+  melted_cormat <- reshape2::melt(cor_mat, na.rm = TRUE)
+  melted_cormat <- melted_cormat %>%
+    mutate(abs_value = abs(value)) %>%
+    drop_na() %>%
+    mutate(
+      label = ifelse(
+        abs(value) > 0.5 &
+          abs(value) < 1,
+        round(value, 2),
+        NA
+      )
+    )
+
+  tib_cormat <- as_tibble(melted_cormat)
+
+  labelsx <- ifelse(
+    !is.na(tib_cormat$label),
+    paste0("<b>", levels(tib_cormat$Var2), "</b>"),
+    levels(tib_cormat$Var2)
+  )
+
+  featcorrplot <- ggplot(data = tib_cormat, aes(Var2, Var1, fill = value)) +
+    geom_tile() +
+    scale_fill_gradient2(
+      low = relcolor_low,
+      high = relcolor_high,
+      mid = relcolor_mid,
+      midpoint = 0,
+      limit = c(-1, 1),
+      space = "Lab",
+      name = "Pearson\n Correlation"
+    ) +
+    geom_text(aes(Var2, Var1, label = label), color = "black", size = 1.6) +
+    theme_minimal() +
+    theme(
+      axis.text.x = element_text(
+        angle = 45,
+        hjust = 1,
+        vjust = 1,
+        size = 8,
+        lineheight = 0.86
+      ),
+      axis.text.y = element_text(
+        # angle = 45,
+        # hjust = 1,
+        # vjust = 1,
+        size = 8,
+        # lineheight = 0.86
+      )
+    ) +
+    coord_fixed() +
+    #   scale_x_discrete(labels = function(x) str_wrap(x, width = 18)) +
+    # scale_y_discrete(labels = function(x) str_wrap(x, width = 18)) +
+    theme(
+      axis.title.x = element_blank(),
+      axis.title.y = element_blank(),
+      panel.border = element_blank(),
+      legend.justification = c(1, 0),
+      legend.direction = "horizontal",
+      legend.position = "inside",
+      legend.position.inside = c(0.85, 0.15)
+    ) +
+    guides(
+      fill = guide_colorbar(
+        barwidth = 10,
+        barheight = 1,
+        title.position = "top",
+        title.hjust = 0.5
+      )
+    )
+
+  featcorrplot
+}
+corrmat_plot <- plot_corrmatrix()
+# plot comparisons of metrics from the nested resampling (reduced form)
+tikz(
+  file = paste0("paper", "/", "corrmat_plot.tex"),
+  width = tikzwidth_supp,
+  height = 6.5,
+  sanitize = TRUE
+)
+corrmat_plot
+dev.off()
 
 outer_splits <- outer_performance_est %>%
     select(contains("id"), splits, -wflow_id) %>%
   distinct
 
-  pk_comp <- outer_splits %>%
-    rowwise() %>%
-    mutate(
-      pk_est = list(
-        testing(splits) %>%
-          select(conc_num, contains("pk_")) %>%
-          pivot_longer(
-            cols = c(starts_with("pk_")),
-            names_to = "model",
-            values_to = "prediction"
-          ) %>%
-          group_by(model) %>%
-          reframe(mset_num(
-            data = cur_data(),
-            truth = conc_num,
-            estimate = prediction
-          )) %>%
-          select(model, .metric, .estimate)
-      )
-    ) %>%
-    select(-splits) %>%
-    unnest(pk_est) %>%
-    mutate(new = "pkmodels")
-  ml_comp <- outer_performance_est %>%
-    select(id, id2, wflow_id, .metric, .estimate) %>%
-    rename("model" = "wflow_id")%>%
-    mutate(new = "mlmodels")
-  
-  comp_all <- bind_rows(ml_comp, pk_comp)
-  comp_all <- comp_all %>% 
-    mutate(.metric = str_replace(.metric, "_", ""),
-           model = as.factor(model),
-           new = as.factor(new))
-  comp_all  <- comp_all %>%
-    mutate(model = fct_recode(model, !!!model_map))
-  levels(comp_all$new) <- c("ML-models", "PopPK-models")
+pk_comp <- outer_splits %>%
+  rowwise() %>%
+  mutate(
+    pk_est = list(
+      testing(splits) %>%
+        select(conc_num, contains("pk_")) %>%
+        pivot_longer(
+          cols = c(starts_with("pk_")),
+          names_to = "model",
+          values_to = "prediction"
+        ) %>%
+        group_by(model) %>%
+        reframe(mset_num(
+          data = cur_data(),
+          truth = conc_num,
+          estimate = prediction
+        )) %>%
+        select(model, .metric, .estimate)
+    )
+  ) %>%
+  select(-splits) %>%
+  unnest(pk_est) %>%
+  mutate(new = "pkmodels")
 
+ml_comp <- outer_performance_est %>%
+  select(id, id2, wflow_id, .metric, .estimate) %>%
+  rename("model" = "wflow_id") %>%
+  mutate(new = "mlmodels")
+  
+comp_all <- bind_rows(ml_comp, pk_comp)
+comp_all <- comp_all %>%
+  mutate(
+    .metric = str_replace(.metric, "_", ""),
+    model = as.factor(model),
+    new = as.factor(new)
+  )
+comp_all <- comp_all %>%
+  mutate(model = fct_recode(model, !!!model_map))
+  levels(comp_all$new) <- c("ML-models", "PopPK-models")
 
 min_or_max <- function(x, metric) {
   if(unique(metric) %in% c("mae", "rmse", "mape", "MAE", "RMSE", "MAPE")) {
@@ -471,8 +575,8 @@ plot_all_conf <- ggplot(confused3,
   scale_x_discrete(position = "top") +
   geom_text(aes(label = paste0(round(proz * 100, 0), "\\%")), color = "white", size = 3) +
   scale_fill_continuous() +
-  xlab("predicted concentration level") +
-  ylab("true concentration level")+
+  xlab("Predicted concentration level") +
+  ylab("Observed concentration level")+
   theme_bw() +
   theme(legend.position = "none") 
 plot_all_conf
@@ -637,7 +741,7 @@ opt_en_plot <- ggplot(
     point.padding = 0.3,
     nudge_x = -3.5,
     arrow = arrow(length = unit(0.015, "npc")),
-    show_guide = FALSE
+    show.legend = FALSE
   ) +
   xlab("$\\log_{10}(\\lambda)$") +
   ylab("RMSE") +

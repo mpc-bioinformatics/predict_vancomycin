@@ -1,4 +1,4 @@
-source("src/05_modelwfs.R")
+source("src/06_estimateperformance.R")
 
 logfile <- paste0("mylog_inner_progress.log")
 
